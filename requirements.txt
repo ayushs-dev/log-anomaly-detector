@@ -1,4 +1,4 @@
-drain3
+drain3==0.9.11
 scikit-learn
 numpy
 fastapi

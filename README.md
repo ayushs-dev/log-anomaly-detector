@@ -1,0 +1,82 @@
+# NetSentinel: log anomaly detection on a Raspberry Pi
+
+**Status: in progress. A working prototype, not yet evaluated on labeled data.**
+
+NetSentinel learns what a Linux machine's logs normally look like and flags
+unusual 5-minute windows, without a hand-written rule for each failure.
+It runs as a small FastAPI service on a Raspberry Pi 5.
+
+## How it works
+
+1. **Ingest.** Reads `journalctl` JSON output. Training groups messages into 5-minute windows.
+2. **Parse.** IPs, MAC addresses, usernames after `user`, and numbers are masked,
+   then [Drain3](https://github.com/logpai/Drain3) groups lines into event templates.
+3. **Features.** Each window becomes 14 numbers: line count, unseen count,
+   unseen ratio, unique templates, and counts of the 10 most common templates.
+4. **Score.** `score = IsolationForest.decision_function(x) - 0.5 * unseen_ratio`.
+5. **Flag.** A window is an `ANOMALY` if the score is below 0, or if it has more
+   unseen lines than the limit measured during training.
+
+Training data has no unseen templates, so Isolation Forest cannot learn from
+the unseen features. The penalty and the limit cover that. The limit is the 95th
+percentile of unseen lines in the newest 20% of windows, with a minimum of 3.
+
+## Setup
+
+Needs Linux with systemd and Python 3.10+. Your user must be able to read the
+system journal (usually membership of the `adm` or `systemd-journal` group).
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python train_pi_logs.py
+uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Training reads your last 3,000 journal entries and writes `pi_anomaly_model.pkl`.
+Retrain after updating the code. Set `ALLOWED_ORIGINS` (comma-separated) to
+change which websites may call the API from a browser; the default is
+`https://ayushbuilds.dev`.
+
+To run the tests: `pip install pytest httpx`, then `python -m pytest`.
+
+## API
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /live-status` | Scores the last 5 minutes of this machine's journal, without returning log text |
+| `POST /analyze` | Scores up to 500 lines of 2,000 characters: `{"logs": ["line one"]}` |
+
+Responses include `status`, `score`, `reasons`, `unknown_count`, `unknown_ratio`
+and `total_logs`. `/analyze` also returns a per-line `details` list.
+
+## Security
+
+There is **no authentication or rate limiting**. Add both, or put the service
+behind something that provides them, before exposing it to the internet. CORS
+only restricts browsers.
+
+The model file is a pickle built from your own logs. It is git-ignored: do not
+commit it, and do not load one you did not create.
+
+## Limitations
+
+- **Small attacks can slip through.** A few unseen lines, at or under the limit,
+  may not be flagged.
+- **Masking is basic.** Hostnames, file paths and some username formats are not masked.
+- **Static baseline.** Trained once on a small snapshot. System updates can cause
+  false positives until you retrain.
+- **No benchmark.** Precision and recall are unmeasured.
+
+## Files
+
+- `train_pi_logs.py`: collect logs, train, save the model
+- `detector.py`: masking, features and scoring
+- `api.py`: FastAPI service
+- `test_detector.py`: tests on made-up logs
+- `prototype.py`: first experiment on made-up logs, not used by the service
+
+## License
+
+[MIT](LICENSE)
