@@ -34,8 +34,20 @@ python train_pi_logs.py
 uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-Training reads your last 3,000 journal entries and writes `pi_anomaly_model.pkl`.
-Retrain after updating the code. Set `ALLOWED_ORIGINS` (comma-separated) to
+Training reads the last 14 days of your journal and writes `pi_anomaly_model.pkl`.
+
+```bash
+python train_pi_logs.py --days 7
+python train_pi_logs.py --since "2027-01-01" --until "2027-01-10"
+```
+
+Each run also writes `pi_anomaly_model.report.json`, with the date range, counts,
+failed-password lines and the most common templates. Read it before trusting the
+model: whatever was in that period counts as normal. The model it replaces is
+kept as `pi_anomaly_model.prev.pkl`. Retrain after updating the code, then
+restart the API.
+
+Set `ALLOWED_ORIGINS` (comma-separated) to
 change which websites may call the API from a browser; the default is
 `https://ayushbuilds.dev`.
 
@@ -57,15 +69,15 @@ There is **no authentication or rate limiting**. Add both, or put the service
 behind something that provides them, before exposing it to the internet. CORS
 only restricts browsers.
 
-The model file is a pickle built from your own logs. It is git-ignored: do not
-commit it, and do not load one you did not create.
+The model file is a pickle built from your own logs. It and the report are
+git-ignored: do not commit them, and do not load one you did not create.
 
 ## Limitations
 
 - **Small attacks can slip through.** A few unseen lines, at or under the limit,
   may not be flagged.
 - **Masking is basic.** Hostnames, file paths and some username formats are not masked.
-- **Static baseline.** Trained once on a small snapshot. System updates can cause
+- **Static baseline.** Trained on one fixed period. System updates can cause
   false positives until you retrain.
 - **No benchmark.** Precision and recall are unmeasured.
 
@@ -74,7 +86,7 @@ commit it, and do not load one you did not create.
 - `train_pi_logs.py`: collect logs, train, save the model
 - `detector.py`: masking, features and scoring
 - `api.py`: FastAPI service
-- `test_detector.py`: tests on made-up logs
+- `test_detector.py`, `test_train.py`: tests on made-up logs
 - `prototype.py`: first experiment on made-up logs, not used by the service
 
 ## License
