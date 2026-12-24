@@ -81,6 +81,41 @@ git-ignored: do not commit them, and do not load one you did not create.
   false positives until you retrain.
 - **No benchmark.** Precision and recall are unmeasured.
 
+## Scope and roadmap
+
+**In scope:** one Raspberry Pi, its system journal, 5-minute windows, an API and a
+public demo. **Out of scope for now:** multiple machines, blocking attackers,
+real-time detection and deep learning. This is not a security product.
+
+**Goal by mid-January 2027:** a model trained on a known, reviewed period that can
+be rebuilt and explained.
+
+**Goal by late February 2027:** measured results for how well it works.
+
+| When | Work | Done when |
+| --- | --- | --- |
+| Late December 2026 | Review the training data, add rate limiting, turn off access logs | What the model learned from is known |
+| Early January 2027 | Train on 14 days with a report and the previous model kept | The model's contents can be described |
+| Mid January 2027 | Add a feature for spikes of rare lines; test with injected faults | A burst of failed logins is judged on its count |
+| Late January 2027 | Benchmark on the labeled BGL dataset, split by time | Precision, recall and F1 for the model and a simple rule |
+| Early February 2027 | Improve features based on the misses | Scores compared before and after |
+| Late February 2027 | Retrain timer, alerts, write-up | Runs a week unattended |
+
+Targets: precision, recall and F1 compared with the rule "flag any window with an
+unseen line", and fewer than 3 false alarms a day on the Pi. BGL comes from a
+supercomputer, so it tests the method, not accuracy on the Pi.
+
+## Planned improvements
+
+- [ ] Count rare templates, so a burst of a known but unusual line is visible
+- [ ] Leave reviewed incidents (such as failed logins) out of the training data
+- [ ] Benchmark on BGL against a simple rule
+- [ ] Measure false alarms per day on the Pi
+- [ ] Weekly retraining with a systemd timer
+- [ ] Alerts when a window is flagged
+- [ ] Rate limiting in front of the API
+- [ ] Mask hostnames and file paths
+
 ## Files
 
 - `train_pi_logs.py`: collect logs, train, save the model
