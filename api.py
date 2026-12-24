@@ -24,11 +24,15 @@ app = FastAPI(title="Pi 5 Log Anomaly API")
 # CORS only restricts browsers. It is not authentication.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("ALLOWED_ORIGINS", "https://ayushbuilds.dev").split(","),
+    allow_origins=[
+        "https://ayushbuilds.dev",
+        "https://www.ayushbuilds.dev",
+        "http://localhost:8000",
+        "http://127.0.0.1:5500",
+    ],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
-
 
 class LogBatch(BaseModel):
     logs: list[Annotated[str, StringConstraints(max_length=MAX_LINE_LENGTH)]] = Field(
